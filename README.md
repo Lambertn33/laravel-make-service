@@ -217,6 +217,23 @@ class AuthController
 }
 ```
 
+### Inject into Multiple Controllers
+
+Inject the service into multiple controllers at once (comma-separated):
+
+```bash
+php artisan make:service PaymentService --controller=AuthController,UserController,OrderController
+```
+
+This will inject the service into all three controllers and show a summary:
+
+```
+✓ Injected into AuthController
+✓ Injected into UserController
+✓ Injected into OrderController
+Summary: 3 successful, 0 failed
+```
+
 ### Inject into Existing Controller
 
 You can also add services to controllers that already have dependencies:
@@ -239,17 +256,19 @@ public function __construct(
 
 | Option | Description | Example |
 |--------|-------------|---------|
-| `--controller` | Controller to inject service into | `--controller=AuthController` |
+| `--controller` | Controller(s) to inject into (comma-separated for multiple) | `--controller=AuthController,UserController` |
 | `--methods` | Comma-separated list of method names | `--methods="index,store,update"` |
 | `--force` | Overwrite existing service | `--force` |
 
 ## Examples
 
-### Create a service with multiple methods and inject it:
+### Create a service with multiple methods and inject into multiple controllers:
 
 ```bash
-php artisan make:service OrderService --methods="create,update,cancel" --controller=OrderController
+php artisan make:service OrderService --methods="create,update,cancel" --controller=OrderController,CheckoutController
 ```
+
+This will create the `OrderService` with three methods and inject it into both controllers.
 
 ### Use in nested namespaces:
 

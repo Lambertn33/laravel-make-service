@@ -14,7 +14,7 @@ class MakeServiceCommand extends GeneratorCommand
     protected $type = 'Service';
 
     protected $signature = 'make:service {name : The service class name}
-                        {--controller= : Optional controller class name to inject into}
+                        {--controller= : Controller(s) to inject into (comma-separated for multiple)}
                         {--method= : (deprecated) single method name}
                         {--methods= : Comma-separated method names, e.g. "index,store,update"} 
                         {--force : Overwrite the service if it already exists}';
@@ -40,14 +40,26 @@ class MakeServiceCommand extends GeneratorCommand
     {
         $controller = $this->option('controller');
     
-        // If --controller was provided, ensure it exists before proceeding
+        // If --controller was provided, validate all controllers exist before proceeding
         if ($controller) {
-            $controllerPath = app_path(
-                'Http/Controllers/' . str_replace(['\\', '/'], DIRECTORY_SEPARATOR, $controller) . '.php'
-            );
-    
-            if (!file_exists($controllerPath)) {
-                $this->error("Controller not found: {$controllerPath}");
+            $controllers = array_map('trim', explode(',', $controller));
+            $missingControllers = [];
+            
+            foreach ($controllers as $controllerName) {
+                $controllerPath = app_path(
+                    'Http/Controllers/' . str_replace(['\\', '/'], DIRECTORY_SEPARATOR, $controllerName) . '.php'
+                );
+                
+                if (!file_exists($controllerPath)) {
+                    $missingControllers[] = $controllerName;
+                }
+            }
+            
+            if (!empty($missingControllers)) {
+                $this->error('The following controller(s) were not found:');
+                foreach ($missingControllers as $missing) {
+                    $this->error("  - {$missing}");
+                }
                 $this->error('Aborting service creation.');
                 return self::FAILURE;
             }
@@ -74,11 +86,25 @@ class MakeServiceCommand extends GeneratorCommand
         // Proceed with injection if controller was specified
         if ($controller) {
             $injector = new \Lambertns\MakeService\Support\ControllerInjector($this->files, $this->laravel['path']);
-    
-            if ($injector->inject($controller, $serviceFqn)) {
-                $this->components->info("✓ Injected {$serviceFqn} into {$controller}");
-            } else {
-                $this->components->warn("Failed to inject {$serviceFqn} into {$controller}");
+            
+            // Reuse the controllers array that was validated earlier
+            $controllersToInject = array_map('trim', explode(',', $controller));
+            $successCount = 0;
+            $failCount = 0;
+            
+            foreach ($controllersToInject as $controllerName) {
+                if ($injector->inject($controllerName, $serviceFqn)) {
+                    $this->components->info("✓ Injected into {$controllerName}");
+                    $successCount++;
+                } else {
+                    $this->components->warn("✗ Failed to inject into {$controllerName}");
+                    $failCount++;
+                }
+            }
+            
+            // Summary
+            if (count($controllersToInject) > 1) {
+                $this->components->info("Summary: {$successCount} successful, {$failCount} failed");
             }
         }
     
