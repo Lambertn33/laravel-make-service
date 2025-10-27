@@ -35,6 +35,14 @@ class MakeServiceCommand extends GeneratorCommand
     {
         return $rootNamespace.'\\Http\\Services';
     }
+    
+    protected function buildControllerPath(string $controllerName): string
+    {
+        // Handle namespace separators (both \ and /)
+        $controllerName = trim($controllerName);
+        $controllerPath = str_replace(['\\', '/'], DIRECTORY_SEPARATOR, $controllerName);
+        return app_path('Http/Controllers/' . $controllerPath . '.php');
+    }
 
     public function handle()
     {
@@ -42,13 +50,13 @@ class MakeServiceCommand extends GeneratorCommand
     
         // If --controller was provided, validate all controllers exist before proceeding
         if ($controller) {
-            $controllers = array_map('trim', explode(',', $controller));
+            // Split by comma and clean up each controller name
+            $controllers = array_filter(array_map('trim', explode(',', $controller)));
             $missingControllers = [];
             
             foreach ($controllers as $controllerName) {
-                $controllerPath = app_path(
-                    'Http/Controllers/' . str_replace(['\\', '/'], DIRECTORY_SEPARATOR, $controllerName) . '.php'
-                );
+                // Normalize controller path - handle namespaces properly
+                $controllerPath = $this->buildControllerPath($controllerName);
                 
                 if (!file_exists($controllerPath)) {
                     $missingControllers[] = $controllerName;
